@@ -140,3 +140,26 @@ def test_default_threshold_is_ninety_percent_and_filters(db, monkeypatch):
     _open_job(db, company)
     assert matches(db, Config(match_min_score=0.2))  # a loose cutoff finds it
     assert matches(db, Config(match_min_score=0.99)) == []  # a strict one drops it
+
+
+def test_strong_match_clears_ninety_percent():
+    profile = {
+        "skills": ["python", "postgres", "docker", "aws", "sql", "redis", "go", "kafka"],
+        "years_experience": 7,
+    }
+    strong = _role(
+        "Backend Engineer",
+        "Python Postgres Docker AWS SQL Redis Go Kafka",
+        seniority="senior",
+        vec=0.05,
+    )
+    half = _role("Backend Engineer", "Python Postgres Docker AWS", seniority="senior", vec=0.05)
+    wrong_level = _role(
+        "Backend Engineer",
+        "Python Postgres Docker AWS SQL Redis Go Kafka",
+        seniority="intern",
+        vec=0.05,
+    )
+    assert assess(strong, profile)["score"] >= 0.90
+    assert assess(half, profile)["score"] < 0.90
+    assert assess(wrong_level, profile)["score"] < 0.90

@@ -14,10 +14,12 @@ from .notify import enqueue_alert
 
 _TOKEN = re.compile(r"[a-z0-9+#.-]+")
 
-# How a role is scored: what it asks for (skills) and who it wants (experience) count
-# most; the semantic similarity of the whole text is a supporting signal. The job title
-# is not scored on its own.
-W_SEMANTIC, W_SKILLS, W_EXPERIENCE = 0.45, 0.40, 0.15
+# How a role is scored: what it asks for (skills) and who it wants (experience) are the
+# score; text similarity is only a tiebreaker, because the built-in word-overlap
+# embedding is weak (about 0.1 for strong matches, 0.23 at best). The job title is not
+# scored on its own. A role that names 8 of your skills at your level scores about 0.91.
+W_SKILLS, W_EXPERIENCE, W_SEMANTIC = 0.70, 0.25, 0.05
+SEMANTIC_FULL = 0.25  # similarity at which the tiebreaker is maxed out
 # Nobody's profile skills all appear in one posting, so cover this many for a full score.
 SKILL_TARGET = 8
 
@@ -25,7 +27,10 @@ _JOB_COLUMNS = """
     j.job_uid, j.company_id, j.title, j.location, j.is_remote, j.salary_min, j.salary_max,
     j.currency, j.apply_url, j.first_seen_at, j.tags, j.seniority,
     LEFT(j.description_text, 8000) AS description_text,
-    c.name AS company_name, c.slug AS company_slug,
+    -- a freehire board is a search, so the employer is stored on the job itself
+    CASE WHEN c.ats_provider = 'freehire' THEN COALESCE(j.department, c.name)
+         ELSE c.name END AS company_name,
+    c.slug AS company_slug,
     1 - (j.embedding <=> p.embedding) AS vec_score
 """
 # Open roles at active boards.
@@ -97,7 +102,8 @@ def assess(job: dict, profile: dict) -> dict[str, Any]:
         vec = 0.0
     coverage, found = skill_match(job, profile["skills"] or [])
     fit = experience_fit(job, profile.get("years_experience"))
-    score = W_SEMANTIC * max(vec, 0.0) + W_SKILLS * coverage + W_EXPERIENCE * fit
+    similarity = min(max(vec, 0.0) / SEMANTIC_FULL, 1.0)
+    score = W_SKILLS * coverage + W_EXPERIENCE * fit + W_SEMANTIC * similarity
     return {"score": score, "matched_skills": found}
 
 

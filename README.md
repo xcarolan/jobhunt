@@ -129,11 +129,12 @@ public job feeds ──▶ sync ──▶ PostgreSQL + pgvector ──▶ web ap
   fewer roles than before, or is capped, nothing is closed.
 - Only roles scoring 90% or more are shown or alerted (`MATCH_MIN_SCORE`, default 0.90).
   That means naming most of your skills at your level; lower it to see more.
-- The score is `0.45 × text similarity + 0.40 × skill coverage + 0.15 × experience fit`.
+- The score is `0.70 × skill coverage + 0.25 × experience fit + 0.05 × text similarity`.
   Skill coverage is how many of your skills the role mentions (a full score at 8).
   Experience fit compares your years of experience with the role's level, and is
-  neutral when either is unknown. The job title is not scored. Similarity is based
-  on shared words, not meaning, so treat scores as a sorting aid. To use a language
+  neutral when either is unknown (so such a role tops out near 83%). The job title
+  is not scored. Similarity is only a tiebreaker: it is based on shared words, not
+  meaning, so it is weak. To use a language
   model, replace `Embedder` in `src/jobhunt/embedding.py`.
 
 ### Known limitations
